@@ -109,7 +109,10 @@ async function waitFor(check) {
 
 test('only the laptop and devices of the same Tailscale user get access', async (t) => {
   const { request } = await setup(t);
-  assert.deepEqual((await request(PHONE, 'GET', '/api/me')).json(), { role: 'phone' });
+  const me = (await request(PHONE, 'GET', '/api/me')).json();
+  assert.equal(me.role, 'phone');
+  assert.match(me.version, /^[0-9a-f]{16}$/);
+  assert.equal('phoneUrl' in me, false);
   assert.equal((await request(LAPTOP, 'GET', '/api/me')).json().role, 'laptop');
   for (const address of [STRANGER, TAGGED, UNKNOWN]) {
     for (const url of ['/', '/api/me', '/api/files', '/api/files.zip', '/api/events']) {
@@ -190,8 +193,11 @@ test('only safe types open inline, with Office documents limited to the phone', 
     ['a.DOCX', true, false],
     ['a.xlsx', true, false],
     ['a.pptx', true, false],
-    ['a.html', false, false],
-    ['a.svg', false, false],
+    ['a.txt', true, true],
+    ['a.html', true, true],
+    ['a.svg', true, true],
+    ['a.zip', false, false],
+    ['a.constructor', false, false],
     ['a', false, false],
   ];
   for (const [name, onPhone, onLaptop] of cases) {
@@ -203,6 +209,7 @@ test('only safe types open inline, with Office documents limited to the phone', 
       assert.equal(headers['content-disposition'].startsWith('inline;'), inline, `${name} ${to}`);
       assert.equal(headers['content-type'] === 'application/octet-stream', !inline, `${name} ${to}`);
       assert.equal(headers['x-content-type-options'], 'nosniff');
+      if (/html|svg|txt/.test(name)) assert.equal(headers['content-type'], 'text/plain; charset=utf-8');
     }
   }
 });

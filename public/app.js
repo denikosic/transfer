@@ -1,6 +1,10 @@
+import { previewType } from './file-types.js';
+
 const byId = (id) => document.getElementById(id);
 const queue = [];
 let sending = false;
+let loadedVersion = null;
+let latestVersion = null;
 
 function create(tag, className, text) {
   const element = document.createElement(tag);
@@ -32,9 +36,23 @@ function updateSendButton() {
   byId('send').textContent = sending ? 'Sending…' : `Send ${waiting} ${waiting === 1 ? 'file' : 'files'}`;
 }
 
+function previewUrl(file) {
+  const type = previewType(file.name);
+  return type && URL.createObjectURL(file.slice(0, file.size, type));
+}
+
+function previewLink(name, url) {
+  const link = create('a', 'name', name);
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.title = 'Open preview';
+  return link;
+}
+
 function fileInfo(name, detail) {
   const info = create('div', 'info');
-  info.append(create('span', 'name', name), ' ', detail);
+  info.append(name, ' ', detail);
   return info;
 }
 
@@ -46,6 +64,7 @@ function setDetail(item, text, failed = false) {
 function removeFromQueue(item) {
   queue.splice(queue.indexOf(item), 1);
   item.row.remove();
+  if (item.preview) URL.revokeObjectURL(item.preview);
   updateSendButton();
 }
 
@@ -55,6 +74,7 @@ function addFiles(files) {
     const item = {
       file,
       state: 'waiting',
+      preview: previewUrl(file),
       row: create('li'),
       detail: create('span', 'detail', formatSize(file.size)),
       progress: create('progress'),
@@ -68,7 +88,8 @@ function addFiles(files) {
     item.remove.setAttribute('aria-label', `Remove ${file.name}`);
     item.remove.addEventListener('click', () => removeFromQueue(item));
     const head = create('div', 'file-head');
-    head.append(fileInfo(file.name, item.detail), item.remove);
+    const name = item.preview ? previewLink(file.name, item.preview) : create('span', 'name', file.name);
+    head.append(fileInfo(name, item.detail), item.remove);
     item.row.append(head, item.progress);
     queue.push(item);
     byId('queue').append(item.row);
@@ -98,6 +119,11 @@ function upload(item) {
   });
 }
 
+function reloadIfOutdated() {
+  const unsent = queue.some(({ state }) => state !== 'sent');
+  if (loadedVersion !== latestVersion && !sending && !unsent) location.reload();
+}
+
 async function sendAll() {
   if (sending) return;
   sending = true;
@@ -122,6 +148,7 @@ async function sendAll() {
   }
   sending = false;
   updateSendButton();
+  reloadIfOutdated();
 }
 
 async function fetchJson(url, options) {
@@ -143,15 +170,6 @@ function receivedRow(file) {
   download.setAttribute('aria-label', `Download ${file.name}`);
   actions.append(download);
 
-  if (file.canOpen) {
-    const open = create('a', 'text-button', 'Open');
-    open.href = `${url}?inline=1`;
-    open.target = '_blank';
-    open.rel = 'noopener';
-    open.setAttribute('aria-label', `Open ${file.name}`);
-    actions.append(open);
-  }
-
   const remove = create('button', 'text-button', 'Delete');
   remove.type = 'button';
   remove.setAttribute('aria-label', `Delete ${file.name}`);
@@ -159,15 +177,17 @@ function receivedRow(file) {
     remove.disabled = true;
     try {
       await fetchJson(url, { method: 'DELETE' });
+      await refresh();
     } catch {
+      await refresh();
       showMessage('Could not delete the file. Try again.');
     }
-    await refresh();
   });
   actions.append(remove);
 
   const head = create('div', 'file-head received');
-  head.append(fileInfo(file.name, create('span', 'detail', `${formatSize(file.size)}, ${time}`)), actions);
+  const name = file.canOpen ? previewLink(file.name, `${url}?inline=1`) : create('span', 'name', file.name);
+  head.append(fileInfo(name, create('span', 'detail', `${formatSize(file.size)}, ${time}`)), actions);
   row.append(head);
   return row;
 }
@@ -180,6 +200,10 @@ async function refresh() {
   try {
     const [me, files] = await Promise.all([fetchJson('/api/me'), fetchJson('/api/files')]);
     if (current !== latestRefresh) return;
+    showMessage('');
+    latestVersion = me.version;
+    loadedVersion ??= me.version;
+    reloadIfOutdated();
     byId('picker-text').textContent =
       me.role === 'laptop' ? 'Choose or drop files for your phone' : 'Choose files for your laptop';
     byId('phone-offline').hidden = me.role !== 'laptop' || Boolean(me.phoneUrl);
@@ -216,13 +240,22 @@ window.addEventListener('beforeunload', (event) => {
   if (sending) event.preventDefault();
 });
 
-const events = new EventSource('/api/events');
-events.addEventListener('open', () => {
-  byId('connection').textContent = 'Connected';
-  showMessage('');
-  refresh();
+let events;
+
+function connect() {
+  events?.close();
+  events = new EventSource('/api/events');
+  events.addEventListener('open', () => {
+    byId('connection').textContent = 'Connected';
+    refresh();
+  });
+  events.addEventListener('message', refresh);
+  events.addEventListener('error', () => {
+    byId('connection').textContent = 'Reconnecting…';
+  });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) connect();
 });
-events.addEventListener('message', refresh);
-events.addEventListener('error', () => {
-  byId('connection').textContent = 'Reconnecting…';
-});
+connect();

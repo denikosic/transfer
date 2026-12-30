@@ -7,8 +7,9 @@
   --line: light-dark(#d4d4d4, #333333);
   --hover: light-dark(#ebebeb, #262626);
   --accent: light-dark(#000000, #ffffff);
-  --accent-hover: light-dark(#404040, #cccccc);
-  --on-accent: light-dark(#ffffff, #000000);
+  --button: light-dark(#262626, #2e2e2e);
+  --button-hover: light-dark(#000000, #454545);
+  --on-button: #ffffff;
 }
 
 * {
@@ -131,6 +132,11 @@ ul:empty {
   overflow-wrap: anywhere;
 }
 
+a.name {
+  color: inherit;
+  text-decoration: none;
+}
+
 .detail {
   margin-left: 0.375rem;
 }
@@ -185,9 +191,9 @@ button,
 }
 
 .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--on-button);
   font-weight: 600;
 }
 
@@ -202,12 +208,17 @@ button,
 
 @media (hover: hover) {
   .primary:not(:disabled):hover {
-    border-color: var(--accent-hover);
-    background: var(--accent-hover);
+    border-color: var(--button-hover);
+    background: var(--button-hover);
   }
 
   .text-button:not(:disabled):hover {
     color: var(--text);
+  }
+
+  a.name:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   #picker:hover {

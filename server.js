@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import yazl from 'yazl';
+import { extensionOf, previewType } from './public/file-types.js';
 import { LowSpaceError, openStore } from './store.js';
 import { createTailscale } from './tailscale.js';
 
@@ -12,49 +14,46 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PAGES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/file-types.js': ['file-types.js', 'text/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
 };
 
-const MEDIA_TYPES = {
-  '.avif': 'image/avif',
-  '.gif': 'image/gif',
-  '.heic': 'image/heic',
-  '.heif': 'image/heif',
-  '.jpeg': 'image/jpeg',
-  '.jpg': 'image/jpeg',
-  '.m4v': 'video/mp4',
-  '.mov': 'video/quicktime',
-  '.mp4': 'video/mp4',
-  '.png': 'image/png',
-  '.webm': 'video/webm',
-  '.webp': 'image/webp',
-};
-
-const DOCUMENT_TYPES = {
-  '.pdf': 'application/pdf',
-};
-
 const PHONE_DOCUMENT_TYPES = {
-  '.doc': 'application/msword',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
-  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "img-src 'self' blob:",
+    "media-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
 };
 
+async function pageVersion() {
+  const hash = createHash('sha256');
+  for (const [name] of Object.values(PAGES)) hash.update(await fs.promises.readFile(path.join(ROOT, 'public', name)));
+  return hash.digest('hex').slice(0, 16);
+}
+
 function inlineType(name, role) {
-  const extension = path.extname(name).toLowerCase();
-  const documentType = DOCUMENT_TYPES[extension] ?? (role === 'phone' ? PHONE_DOCUMENT_TYPES[extension] : undefined);
-  return { type: MEDIA_TYPES[extension] ?? documentType, isDocument: Boolean(documentType) };
+  const type = previewType(name);
+  if (type || role !== 'phone') return type;
+  const extension = extensionOf(name);
+  return Object.hasOwn(PHONE_DOCUMENT_TYPES, extension) ? PHONE_DOCUMENT_TYPES[extension] : undefined;
 }
 
 function sendJson(res, status, body) {
@@ -81,8 +80,8 @@ function parseRange(header, size) {
 }
 
 async function sendFile(req, res, file, filePath, role, inline) {
-  const { type, isDocument } = inline ? inlineType(file.name, role) : {};
-  if (isDocument) res.removeHeader('Content-Security-Policy');
+  const type = inline ? inlineType(file.name, role) : undefined;
+  if (type?.startsWith('application/')) res.removeHeader('Content-Security-Policy');
   const headers = {
     'Accept-Ranges': 'bytes',
     'Content-Type': type || 'application/octet-stream',
@@ -202,7 +201,8 @@ export async function startServer({
     }
     if (method === 'GET' && pathname === '/api/me') {
       const phoneUrl = phoneAccess && `http://${phoneAccess.address}:${port}`;
-      return sendJson(res, 200, role === 'laptop' ? { role, phoneUrl } : { role });
+      const version = await pageVersion();
+      return sendJson(res, 200, role === 'laptop' ? { role, version, phoneUrl } : { role, version });
     }
     if (method === 'GET' && pathname === '/api/events') return subscribe(role, res);
     if (method === 'POST' && pathname === '/api/files') return upload(req, res, role, url);
@@ -212,7 +212,7 @@ export async function startServer({
         name,
         size,
         createdAt,
-        canOpen: Boolean(inlineType(name, role).type),
+        canOpen: Boolean(inlineType(name, role)),
       }));
       return sendJson(res, 200, files.reverse());
     }
