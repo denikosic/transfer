@@ -5,7 +5,6 @@
   --text: light-dark(#000000, #ffffff);
   --muted: light-dark(#595959, #a6a6a6);
   --line: light-dark(#d4d4d4, #333333);
-  --hover: light-dark(#ebebeb, #262626);
   --accent: light-dark(#000000, #ffffff);
   --button: light-dark(#262626, #2e2e2e);
   --button-hover: light-dark(#000000, #454545);
@@ -87,15 +86,42 @@ section {
 #picker {
   position: relative;
   display: grid;
-  place-items: center;
-  min-height: 7rem;
-  padding: 1rem;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  min-height: 11rem;
+  padding: 1.5rem 1rem;
   border: 2px dashed var(--line);
   border-radius: 0.5rem;
-  color: var(--accent);
-  font-weight: 600;
   text-align: center;
+}
+
+#picker label {
+  padding: 0.625rem 0;
+  font-weight: 700;
   cursor: pointer;
+}
+
+@media (hover: none) {
+  #picker label::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+}
+
+#picker svg {
+  width: 3.5rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s;
+}
+
+#picker.dragging svg {
+  stroke: var(--accent);
 }
 
 #picker.dragging {
@@ -104,11 +130,10 @@ section {
 
 #file-input {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 1px;
+  height: 1px;
   opacity: 0;
-  cursor: pointer;
+  pointer-events: none;
 }
 
 ul {
@@ -221,9 +246,9 @@ button,
     text-underline-offset: 0.2em;
   }
 
-  #picker:hover {
-    border-color: var(--accent);
-    background: var(--hover);
+  #picker label:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 }
 
@@ -238,7 +263,7 @@ button:disabled {
 }
 
 :focus-visible,
-#picker:focus-within {
+#picker label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }

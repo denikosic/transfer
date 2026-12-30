@@ -204,8 +204,7 @@ async function refresh() {
     latestVersion = me.version;
     loadedVersion ??= me.version;
     reloadIfOutdated();
-    byId('picker-text').textContent =
-      me.role === 'laptop' ? 'Choose or drop files for your phone' : 'Choose files for your laptop';
+    byId('drag-hint').hidden = me.role !== 'laptop';
     byId('phone-offline').hidden = me.role !== 'laptop' || Boolean(me.phoneUrl);
     byId('received').replaceChildren(...files.map(receivedRow));
     byId('empty').hidden = files.length > 0;

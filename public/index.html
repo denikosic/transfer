@@ -19,10 +19,15 @@
 
       <section aria-labelledby="send-title">
         <h2 id="send-title">Send</h2>
-        <label id="picker">
-          <input id="file-input" type="file" multiple>
-          <span id="picker-text">Choose files</span>
-        </label>
+        <div id="picker">
+          <svg viewBox="0 0 48 44" aria-hidden="true">
+            <path d="M24 3v27M14 20l10 10 10-10M3 28v13h42V28"></path>
+          </svg>
+          <p>
+            <label><input id="file-input" type="file" multiple>Choose a file</label>
+            <span id="drag-hint" hidden>or drag it here.</span>
+          </p>
+        </div>
         <ul id="queue"></ul>
         <button id="send" class="primary" type="button" hidden>Send</button>
       </section>
