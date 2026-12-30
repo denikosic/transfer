@@ -32,6 +32,12 @@ function updateSendButton() {
   byId('send').textContent = sending ? 'Sending…' : `Send ${waiting} ${waiting === 1 ? 'file' : 'files'}`;
 }
 
+function fileInfo(name, detail) {
+  const info = create('div', 'info');
+  info.append(create('span', 'name', name), ' ', detail);
+  return info;
+}
+
 function setDetail(item, text, failed = false) {
   item.detail.textContent = text;
   item.detail.classList.toggle('failed', failed);
@@ -52,7 +58,7 @@ function addFiles(files) {
       row: create('li'),
       detail: create('span', 'detail', formatSize(file.size)),
       progress: create('progress'),
-      remove: create('button', '', 'Remove'),
+      remove: create('button', 'text-button', 'Remove'),
     };
     item.progress.max = 1;
     item.progress.value = 0;
@@ -61,9 +67,9 @@ function addFiles(files) {
     item.remove.type = 'button';
     item.remove.setAttribute('aria-label', `Remove ${file.name}`);
     item.remove.addEventListener('click', () => removeFromQueue(item));
-    const actions = create('div', 'actions');
-    actions.append(item.remove);
-    item.row.append(create('span', 'name', file.name), item.detail, item.progress, actions);
+    const head = create('div', 'file-head');
+    head.append(fileInfo(file.name, item.detail), item.remove);
+    item.row.append(head, item.progress);
     queue.push(item);
     byId('queue').append(item.row);
   }
@@ -131,14 +137,14 @@ function receivedRow(file) {
   const actions = create('div', 'actions');
   const url = `/api/files/${file.id}`;
 
-  const download = create('a', 'button primary', 'Download');
+  const download = create('a', 'text-button', 'Download');
   download.href = url;
   download.download = file.name;
   download.setAttribute('aria-label', `Download ${file.name}`);
   actions.append(download);
 
   if (file.canOpen) {
-    const open = create('a', 'button', 'Open');
+    const open = create('a', 'text-button', 'Open');
     open.href = `${url}?inline=1`;
     open.target = '_blank';
     open.rel = 'noopener';
@@ -146,7 +152,7 @@ function receivedRow(file) {
     actions.append(open);
   }
 
-  const remove = create('button', '', 'Delete');
+  const remove = create('button', 'text-button', 'Delete');
   remove.type = 'button';
   remove.setAttribute('aria-label', `Delete ${file.name}`);
   remove.addEventListener('click', async () => {
@@ -160,7 +166,9 @@ function receivedRow(file) {
   });
   actions.append(remove);
 
-  row.append(create('span', 'name', file.name), create('span', 'detail', `${formatSize(file.size)}, ${time}`), actions);
+  const head = create('div', 'file-head received');
+  head.append(fileInfo(file.name, create('span', 'detail', `${formatSize(file.size)}, ${time}`)), actions);
+  row.append(head);
   return row;
 }
 
@@ -174,9 +182,7 @@ async function refresh() {
     if (current !== latestRefresh) return;
     byId('picker-text').textContent =
       me.role === 'laptop' ? 'Choose or drop files for your phone' : 'Choose files for your laptop';
-    byId('phone-access').hidden = me.role !== 'laptop';
-    if (me.phoneUrl) byId('phone-access').replaceChildren('On your phone, open ', create('strong', '', me.phoneUrl));
-    else byId('phone-access').textContent = 'Your phone cannot connect yet. Start Tailscale on this laptop.';
+    byId('phone-offline').hidden = me.role !== 'laptop' || Boolean(me.phoneUrl);
     byId('received').replaceChildren(...files.map(receivedRow));
     byId('empty').hidden = files.length > 0;
     byId('download-all').hidden = files.length < 2;

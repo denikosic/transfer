@@ -1,13 +1,14 @@
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f3f5f4, #131716);
-  --card: light-dark(#ffffff, #1d2321);
-  --text: light-dark(#17201d, #e9efec);
-  --muted: light-dark(#5a6863, #9caaa5);
-  --line: light-dark(#d5dcd9, #35403c);
-  --accent: light-dark(#0b6b50, #5fd0ab);
-  --on-accent: light-dark(#ffffff, #0c1f19);
-  --error: light-dark(#a92b22, #ff9d92);
+  --page: light-dark(#ffffff, #000000);
+  --card: light-dark(#ffffff, #0d0d0d);
+  --text: light-dark(#000000, #ffffff);
+  --muted: light-dark(#595959, #a6a6a6);
+  --line: light-dark(#d4d4d4, #333333);
+  --hover: light-dark(#ebebeb, #262626);
+  --accent: light-dark(#000000, #ffffff);
+  --accent-hover: light-dark(#404040, #cccccc);
+  --on-accent: light-dark(#ffffff, #000000);
 }
 
 * {
@@ -75,20 +76,11 @@ section {
 }
 
 #connection,
-#phone-access,
+#phone-offline,
 #empty,
 .detail {
   color: var(--muted);
   font-size: 0.9375rem;
-}
-
-#phone-access {
-  overflow-wrap: anywhere;
-}
-
-#phone-access strong {
-  color: var(--text);
-  user-select: all;
 }
 
 #picker {
@@ -139,19 +131,44 @@ ul:empty {
   overflow-wrap: anywhere;
 }
 
+.detail {
+  margin-left: 0.375rem;
+}
+
 .detail.failed,
 #message {
-  color: var(--error);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.file-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.info {
+  min-width: 0;
+}
+
+.file-head.received {
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.received .info {
+  flex: 1 1 12rem;
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 1rem;
+  margin-left: auto;
 }
 
 button,
-.button {
+.text-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -164,6 +181,7 @@ button,
   font: inherit;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .primary {
@@ -171,6 +189,36 @@ button,
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
+}
+
+.text-button {
+  flex-shrink: 0;
+  min-height: 0;
+  margin: -0.625rem -0.5rem;
+  padding: 0.625rem 0.5rem;
+  border: 0;
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .primary:not(:disabled):hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+
+  .text-button:not(:disabled):hover {
+    color: var(--text);
+  }
+
+  #picker:hover {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+}
+
+button:not(:disabled):active,
+.text-button:active {
+  opacity: 0.7;
 }
 
 button:disabled {

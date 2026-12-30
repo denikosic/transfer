@@ -15,7 +15,7 @@
         <p id="connection" role="status">Connecting…</p>
       </header>
 
-      <p id="phone-access" hidden></p>
+      <p id="phone-offline" hidden>Your phone cannot connect yet. Start Tailscale on this laptop.</p>
 
       <section aria-labelledby="send-title">
         <h2 id="send-title">Send</h2>
@@ -30,7 +30,7 @@
       <section aria-labelledby="received-title">
         <div class="section-head">
           <h2 id="received-title">Received</h2>
-          <a id="download-all" class="button" href="/api/files.zip" download="transfer.zip" hidden>Download all</a>
+          <a id="download-all" class="text-button" href="/api/files.zip" download="transfer.zip" hidden>Download all</a>
         </div>
         <p id="empty">Nothing here yet. Files are deleted after 24 hours.</p>
         <ul id="received"></ul>
