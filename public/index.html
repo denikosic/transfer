@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <title>Transfer</title>
+    <link rel="stylesheet" href="/style.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Transfer</h1>
+        <p id="connection" role="status">Connecting…</p>
+      </header>
+
+      <p id="phone-access" hidden></p>
+
+      <section aria-labelledby="send-title">
+        <h2 id="send-title">Send</h2>
+        <label id="picker">
+          <input id="file-input" type="file" multiple>
+          <span id="picker-text">Choose files</span>
+        </label>
+        <ul id="queue"></ul>
+        <button id="send" class="primary" type="button" hidden>Send</button>
+      </section>
+
+      <section aria-labelledby="received-title">
+        <div class="section-head">
+          <h2 id="received-title">Received</h2>
+          <a id="download-all" class="button" href="/api/files.zip" download="transfer.zip" hidden>Download all</a>
+        </div>
+        <p id="empty">Nothing here yet. Files are deleted after 24 hours.</p>
+        <ul id="received"></ul>
+      </section>
+
+      <p id="message" role="alert" hidden></p>
+    </main>
+  </body>
+</html>
