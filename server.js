@@ -15,7 +15,7 @@ const PAGES = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
 };
 
-const INLINE_TYPES = {
+const MEDIA_TYPES = {
   '.avif': 'image/avif',
   '.gif': 'image/gif',
   '.heic': 'image/heic',
@@ -30,6 +30,19 @@ const INLINE_TYPES = {
   '.webp': 'image/webp',
 };
 
+const DOCUMENT_TYPES = {
+  '.pdf': 'application/pdf',
+};
+
+const PHONE_DOCUMENT_TYPES = {
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
   'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -38,20 +51,24 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const inlineType = (name) => INLINE_TYPES[path.extname(name).toLowerCase()];
+function inlineType(name, role) {
+  const extension = path.extname(name).toLowerCase();
+  const documentType = DOCUMENT_TYPES[extension] ?? (role === 'phone' ? PHONE_DOCUMENT_TYPES[extension] : undefined);
+  return { type: MEDIA_TYPES[extension] ?? documentType, isDocument: Boolean(documentType) };
+}
 
 function sendJson(res, status, body) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
 }
 
-function attachment(name) {
+function disposition(kind, name) {
   const fallback = name.replace(/[^\x20-\x7e]|["\\%]/g, '_');
   const encoded = encodeURIComponent(name).replace(
     /['()*!]/g,
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
 function parseRange(header, size) {
@@ -63,12 +80,13 @@ function parseRange(header, size) {
   return start < size ? { start, end } : 'invalid';
 }
 
-async function sendFile(req, res, file, filePath, inline) {
-  const type = inline && inlineType(file.name);
+async function sendFile(req, res, file, filePath, role, inline) {
+  const { type, isDocument } = inline ? inlineType(file.name, role) : {};
+  if (isDocument) res.removeHeader('Content-Security-Policy');
   const headers = {
     'Accept-Ranges': 'bytes',
     'Content-Type': type || 'application/octet-stream',
-    'Content-Disposition': type ? 'inline' : attachment(file.name),
+    'Content-Disposition': disposition(type ? 'inline' : 'attachment', file.name),
   };
   const range = parseRange(req.headers.range, file.size);
   if (range === 'invalid') {
@@ -116,7 +134,7 @@ async function sendZip(res, files, store) {
   const size = await new Promise((resolve) => zip.end(resolve));
   res.writeHead(200, {
     'Content-Type': 'application/zip',
-    'Content-Disposition': attachment('transfer.zip'),
+    'Content-Disposition': disposition('attachment', 'transfer.zip'),
     'Content-Length': size,
   });
   try {
@@ -194,7 +212,7 @@ export async function startServer({
         name,
         size,
         createdAt,
-        canOpen: Boolean(inlineType(name)),
+        canOpen: Boolean(inlineType(name, role).type),
       }));
       return sendJson(res, 200, files.reverse());
     }
@@ -205,7 +223,7 @@ export async function startServer({
     const id = /^\/api\/files\/([\w-]+)$/.exec(pathname)?.[1];
     const file = id && store.find(role, id);
     if (file && method === 'GET') {
-      return sendFile(req, res, file, store.filePath(id), url.searchParams.get('inline') === '1');
+      return sendFile(req, res, file, store.filePath(id), role, url.searchParams.get('inline') === '1');
     }
     if (file && method === 'DELETE') {
       store.remove(role, id);

@@ -181,13 +181,29 @@ test('ranges are supported', async (t) => {
   }
 });
 
-test('only images and videos open inline', async (t) => {
+test('only safe types open inline, with Office documents limited to the phone', async (t) => {
   const { request, send } = await setup(t);
-  for (const [name, inline] of [['a.PNG', true], ['a.mov', true], ['a.html', false], ['a.svg', false], ['a', false]]) {
-    const { id } = (await send(LAPTOP, name, Buffer.from('x'))).json();
-    const { headers } = await request(PHONE, 'GET', `/api/files/${id}?inline=1`);
-    assert.equal(headers['content-disposition'] === 'inline', inline, name);
-    assert.equal(headers['x-content-type-options'], 'nosniff');
+  const cases = [
+    ['a.PNG', true, true],
+    ['a.mov', true, true],
+    ['a.pdf', true, true],
+    ['a.DOCX', true, false],
+    ['a.xlsx', true, false],
+    ['a.pptx', true, false],
+    ['a.html', false, false],
+    ['a.svg', false, false],
+    ['a', false, false],
+  ];
+  for (const [name, onPhone, onLaptop] of cases) {
+    for (const [from, to, inline] of [[LAPTOP, PHONE, onPhone], [PHONE, LAPTOP, onLaptop]]) {
+      const { id } = (await send(from, name, Buffer.from('x'))).json();
+      const listed = (await request(to, 'GET', '/api/files')).json().find((file) => file.id === id);
+      const { headers } = await request(to, 'GET', `/api/files/${id}?inline=1`);
+      assert.equal(listed.canOpen, inline, `${name} ${to}`);
+      assert.equal(headers['content-disposition'].startsWith('inline;'), inline, `${name} ${to}`);
+      assert.equal(headers['content-type'] === 'application/octet-stream', !inline, `${name} ${to}`);
+      assert.equal(headers['x-content-type-options'], 'nosniff');
+    }
   }
 });
 
