@@ -193,6 +193,7 @@ function receivedRow(file) {
 }
 
 let latestRefresh = 0;
+let receivedFiles = [];
 
 async function refresh() {
   latestRefresh += 1;
@@ -206,14 +207,29 @@ async function refresh() {
     reloadIfOutdated();
     byId('drag-hint').hidden = me.role !== 'laptop';
     byId('phone-offline').hidden = me.role !== 'laptop' || Boolean(me.phoneUrl);
+    receivedFiles = files;
     byId('received').replaceChildren(...files.map(receivedRow));
     byId('empty').hidden = files.length > 0;
     byId('download-all').hidden = files.length < 2;
+    byId('delete-all').hidden = files.length < 2;
   } catch {
     if (current === latestRefresh) showMessage('Could not load files. Check the connection and reload the page.');
   }
 }
 
+async function deleteAll() {
+  const files = receivedFiles;
+  if (!confirm(`Delete all ${files.length} received files?`)) return;
+  byId('delete-all').disabled = true;
+  const results = await Promise.allSettled(
+    files.map(({ id }) => fetchJson(`/api/files/${id}`, { method: 'DELETE' })),
+  );
+  await refresh();
+  byId('delete-all').disabled = false;
+  if (results.some(({ status }) => status === 'rejected')) showMessage('Could not delete all files. Try again.');
+}
+
+byId('delete-all').addEventListener('click', deleteAll);
 byId('file-input').addEventListener('change', (event) => {
   addFiles([...event.target.files]);
   event.target.value = '';

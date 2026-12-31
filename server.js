@@ -16,6 +16,8 @@ const PAGES = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/file-types.js': ['file-types.js', 'text/javascript; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/fonts/montserrat-latin.woff2': ['fonts/montserrat-latin.woff2', 'font/woff2'],
+  '/fonts/montserrat-latin-ext.woff2': ['fonts/montserrat-latin-ext.woff2', 'font/woff2'],
 };
 
 const PHONE_DOCUMENT_TYPES = {
